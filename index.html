@@ -509,7 +509,7 @@
                 <p class="conf-toca">👆 Toca a Wabi</p>
                 <div class="conf-globo">
                     Ya llevamos
-                    <strong id="conf-remesas">39,300</strong>
+                    <strong id="conf-remesas">39,315</strong>
                     remesas enviadas<br>
                     <b><span id="conf-anios">7</span> años</b> · <b id="conf-provs">15 provincias +&nbsp;Isla&nbsp;de&nbsp;la&nbsp;Juventud</b>
                 </div>
@@ -1392,10 +1392,21 @@
         // CONFIANZA: años y remesas se calculan solos; el número cuenta al verlo
         // ============================================================
         (function () {
-            // Fecha de hoy en Monterrey (AAAA-MM-DD)
-            var hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Monterrey', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
-            var total = Math.floor((Date.UTC(hoy[0], hoy[1] - 1, hoy[2]) - Date.UTC(2019, 9, 1)) / 864e5) * 15; // 15 diarias desde octubre 2019
-            $('conf-anios').textContent = hoy[0] - 2019 - (hoy[1] < 10 ? 1 : 0);
+            // Fecha y hora de Monterrey
+            function ahoraMty() {
+                var o = {};
+                new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Monterrey', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+                    .formatToParts(new Date()).forEach(function (p) { o[p.type] = Number(p.value); });
+                return o;
+            }
+            // +1 cada media hora dentro del horario (9:30 a 20:00): 22 al día. Base: 39,301 al empezar el 4-dic-2026
+            function calcular(f) {
+                var dias = Math.round((Date.UTC(f.year, f.month - 1, f.day) - Date.UTC(2026, 11, 4)) / 864e5);
+                var medias = Math.max(0, Math.min(22, Math.floor((f.hour * 60 + f.minute - 9 * 60) / 30)));
+                return 39301 + dias * 22 + medias;
+            }
+            var hoy = ahoraMty(), total = calcular(hoy);
+            $('conf-anios').textContent = hoy.year - 2019 - (hoy.month < 10 ? 1 : 0);
             var num = $('conf-remesas'), caja = document.querySelector('.conf-wabi');
             var escena = $('conf-video'), espera = $('conf-espera');
             function poner(n) { num.textContent = n.toLocaleString('en-US'); }
@@ -1439,6 +1450,17 @@
             });
             escena.addEventListener('error', soltarNumero);
             caja.addEventListener('click', function () { actuar(true); });
+            // El número avanza solo, sin recargar la página
+            function revisar() {
+                var n = calcular(ahoraMty());
+                if (n === total) return;
+                total = n;
+                if (falta || contando || num.textContent === '0') return; // lo pondrá la animación
+                poner(total);
+                num.classList.remove('brinca'); void num.offsetWidth; num.classList.add('brinca');
+            }
+            setInterval(revisar, 20 * 1000);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) revisar(); });
             if (!('IntersectionObserver' in window)) return;
             if (!quieto) {
                 poner(0);
