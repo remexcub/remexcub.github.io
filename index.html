@@ -148,9 +148,14 @@
         .confianza { padding: 44px 16px; background: #fff; }
         .conf-caja { max-width: 520px; margin: 0 auto; text-align: center; border: 2px solid var(--azul); border-radius: 26px; padding: 28px 18px 22px; }
         .conf-caja h2 { font-family: var(--display); font-size: clamp(1.55rem, 5vw, 2rem); line-height: 1.15; max-width: 16ch; margin: 0 auto; }
-        .conf-wabi { position: relative; display: block; width: 170px; height: 170px; margin: 20px auto 0; border-radius: 50%; border: 5px solid #e2b53c; overflow: hidden; background: var(--azul); }
-        .conf-wabi video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 17%; }
-        .conf-globo { margin-top: 20px; background: var(--azul); color: #fff; border-radius: 20px; padding: 16px 12px; line-height: 1.5; }
+        .conf-wabi { position: relative; display: block; width: min(280px, 100%); aspect-ratio: 1; margin: 8px auto 0; padding: 0; border: 0; background: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .conf-wabi:focus-visible { outline: 3px solid var(--azul); border-radius: 50%; }
+        .conf-wabi video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+        .conf-wabi video[hidden] { display: none; }
+        .conf-toca { font-size: .82rem; font-weight: 700; color: var(--azul); margin-top: 0; }
+        .conf-globo strong.brinca { animation: brinca .6s ease; }
+        @keyframes brinca { 40% { transform: scale(1.18); } }
+        .conf-globo { margin-top: 12px; background: var(--azul); color: #fff; border-radius: 20px; padding: 16px 12px; line-height: 1.5; }
         .conf-globo strong { display: block; font-size: 2.6rem; line-height: 1.2; color: #f2c94c; font-variant-numeric: tabular-nums; }
         .conf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 18px; list-style: none; padding: 0; }
         .conf-chips li { background: var(--oro-suave); color: var(--oro-texto); font-size: .8rem; font-weight: 700; border-radius: 99px; padding: 7px 12px; }
@@ -497,14 +502,16 @@
         <section class="confianza" id="confianza" aria-labelledby="conf-titulo">
             <div class="conf-caja">
                 <h2 id="conf-titulo">Estés donde estés, tu familia recibe</h2>
-                <a class="conf-wabi" href="https://wa.me/528143005468?text=Hola,%20quiero%20enviar%20una%20remesa%20a%20Cuba" onclick="return clicWA(event, this)" aria-label="Escribir por WhatsApp con Wabi">
-                    <video id="conf-video" src="wabi/wabi-saludo.mp4" poster="wabi/wabi-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
-                </a>
+                <button type="button" class="conf-wabi" aria-label="Ver a Wabi tocar la pantalla, con sonido">
+                    <video id="conf-video" src="wabi/wabi-escena.mp4" poster="wabi/wabi-escena-poster.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
+                    <video id="conf-espera" src="wabi/wabi-espera.mp4" muted loop playsinline preload="auto" aria-hidden="true" hidden></video>
+                </button>
+                <p class="conf-toca">👆 Toca a Wabi</p>
                 <div class="conf-globo">
                     Ya llevamos
                     <strong id="conf-remesas">39,300</strong>
                     remesas enviadas<br>
-                    <b><span id="conf-anios">7</span> años</b> · <b><span id="conf-provs">16</span> provincias</b>
+                    <b><span id="conf-anios">7</span> años</b> · <b id="conf-provs">15 provincias +&nbsp;Isla&nbsp;de&nbsp;la&nbsp;Juventud</b>
                 </div>
                 <ul class="conf-chips">
                     <li>Tarjeta en unos 30 min</li>
@@ -1185,6 +1192,12 @@
             });
         }
 
+        // La Isla de la Juventud es municipio especial, no provincia
+        function textoProvincias(cob) {
+            var isla = cob.some(function (c) { return /juventud/i.test(c.provincia); });
+            return (cob.length - (isla ? 1 : 0)) + ' provincias' + (isla ? ' + Isla\u00a0de\u00a0la\u00a0Juventud' : '');
+        }
+
         // ============================================================
         // COBERTURA DE EFECTIVO
         // ============================================================
@@ -1198,7 +1211,7 @@
             const cont = $('provs');
             cont.innerHTML = '';
             const cob = (DATA.cobertura && DATA.cobertura.length) ? DATA.cobertura : [];
-            if (cob.length) $('conf-provs').textContent = cob.length;
+            if (cob.length) $('conf-provs').textContent = textoProvincias(cob);
             let lugares = 0;
             cob.forEach((c) => {
                 const d = document.createElement('div'); d.className = 'prov';
@@ -1209,7 +1222,7 @@
                 cont.appendChild(d);
             });
             $('cob-titulo').textContent = cob.length
-                ? 'Entregamos en ' + lugares + ' lugares de ' + cob.length + ' provincias'
+                ? 'Entregamos en ' + lugares + ' lugares de ' + textoProvincias(cob)
                 : 'Dónde entregamos';
         }
 
@@ -1383,27 +1396,58 @@
             var hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Monterrey', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
             var total = Math.floor((Date.UTC(hoy[0], hoy[1] - 1, hoy[2]) - Date.UTC(2019, 9, 1)) / 864e5) * 15; // 15 diarias desde octubre 2019
             $('conf-anios').textContent = hoy[0] - 2019 - (hoy[1] < 10 ? 1 : 0);
-            var num = $('conf-remesas');
+            var num = $('conf-remesas'), caja = document.querySelector('.conf-wabi');
+            var escena = $('conf-video'), espera = $('conf-espera');
             function poner(n) { num.textContent = n.toLocaleString('en-US'); }
             poner(total);
             var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (quieto) $('conf-video').pause();
+            var contando = false;
+            function contar() {
+                if (contando) return;
+                contando = true;
+                var ini = null;
+                num.classList.remove('brinca');
+                requestAnimationFrame(function paso(t) {
+                    if (ini === null) ini = t;
+                    var k = Math.max(0, Math.min((t - ini) / 1400, 1));
+                    poner(Math.round(total * (1 - Math.pow(1 - k, 3))));
+                    if (k < 1) { requestAnimationFrame(paso); return; }
+                    contando = false;
+                    num.classList.add('brinca');
+                });
+            }
+            var falta = false; // el número espera a que Wabi regrese
+            function soltarNumero() { if (falta) { falta = false; contar(); } }
+            function actuar(conSonido) {
+                espera.pause(); espera.hidden = true; escena.hidden = false;
+                try { escena.currentTime = 0; } catch (e) {}
+                escena.muted = !conSonido;
+                falta = true; poner(0);
+                var p = escena.play();
+                if (p && p.catch) p.catch(function () {
+                    // El navegador no deja sonar sin un toque previo: va sin sonido
+                    if (!escena.muted) { escena.muted = true; var q = escena.play(); if (q && q.catch) q.catch(soltarNumero); }
+                    else soltarNumero();
+                });
+                setTimeout(soltarNumero, 5000); // por si el video no carga
+            }
+            escena.addEventListener('timeupdate', function () { if (escena.currentTime >= 2.5) soltarNumero(); });
+            escena.addEventListener('ended', function () {
+                soltarNumero();
+                var p = espera.play();
+                if (p && p.then) p.then(function () { espera.hidden = false; escena.hidden = true; }).catch(function () {});
+            });
+            escena.addEventListener('error', soltarNumero);
+            caja.addEventListener('click', function () { actuar(true); });
             if (!('IntersectionObserver' in window)) return;
             if (!quieto) {
                 poner(0);
                 var ojo = new IntersectionObserver(function (e) {
                     if (!e[0].isIntersecting) return;
                     ojo.disconnect();
-                    var ini = null;
-                    requestAnimationFrame(function paso(t) {
-                        if (ini === null) ini = t;
-                        var k = Math.min((t - ini) / 2200, 1);
-                        poner(Math.round(total * (1 - Math.pow(1 - k, 3))));
-                        if (k < 1) requestAnimationFrame(paso);
-                    });
-                }, { threshold: .6 });
-                ojo.observe(num);
-                var v = $('conf-video').play(); if (v && v.catch) v.catch(function () {});
+                    actuar(true);
+                }, { threshold: .7 });
+                ojo.observe(caja);
             }
             // Un solo Wabi a la vez: el flotante se esconde mientras se ve el de este cuadro
             new IntersectionObserver(function (e) {
