@@ -131,13 +131,11 @@
         .hero .wrap {
             display: grid;
             grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
-            grid-template-rows: auto 1fr;
-            grid-template-areas: "copy calc" "hechos calc";
+            grid-template-areas: "copy calc";
             column-gap: 64px;
         }
         .copy { grid-area: copy; padding-top: 12px; }
         .calc { grid-area: calc; }
-        .hechos { grid-area: hechos; align-self: start; }
 
         .copy h1 {
             font-family: var(--display); font-weight: 800;
@@ -146,10 +144,18 @@
         }
         .copy .lead { margin-top: 18px; font-size: 1.15rem; color: var(--suave); max-width: 44ch; }
 
-        .hechos { margin-top: 28px; max-width: 46ch; border-top: 1px solid var(--linea); }
-        .hechos div { display: flex; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--linea); }
-        .hechos dt { font-weight: 700; flex: 0 0 9.5rem; }
-        .hechos dd { color: var(--suave); }
+        /* ---------- Confianza: Wabi y los números ---------- */
+        .confianza { padding: 44px 16px; background: #fff; }
+        .conf-caja { max-width: 520px; margin: 0 auto; text-align: center; border: 2px solid var(--azul); border-radius: 26px; padding: 28px 18px 22px; }
+        .conf-caja h2 { font-family: var(--display); font-size: clamp(1.55rem, 5vw, 2rem); line-height: 1.15; max-width: 16ch; margin: 0 auto; }
+        .conf-wabi { position: relative; display: block; width: 170px; height: 170px; margin: 20px auto 0; border-radius: 50%; border: 5px solid #e2b53c; overflow: hidden; background: var(--azul); }
+        .conf-wabi video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 17%; }
+        .conf-globo { margin-top: 20px; background: var(--azul); color: #fff; border-radius: 20px; padding: 16px 12px; line-height: 1.5; }
+        .conf-globo strong { display: block; font-size: 2.6rem; line-height: 1.2; color: #f2c94c; font-variant-numeric: tabular-nums; }
+        .conf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 18px; list-style: none; padding: 0; }
+        .conf-chips li { background: var(--oro-suave); color: var(--oro-texto); font-size: .8rem; font-weight: 700; border-radius: 99px; padding: 7px 12px; }
+        .conf-chips li[hidden] { display: none; }
+        .wabi.escondido { display: none; }
 
         /* ---------- Calculadora ---------- */
         .calc {
@@ -368,9 +374,8 @@
 
         /* ---------- Móvil ---------- */
         @media (max-width: 900px) {
-            .hero .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "calc" "hechos"; row-gap: 24px; }
+            .hero .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "calc"; row-gap: 24px; }
             .copy h1 { max-width: none; }
-            .hechos { margin-top: 4px; }
             .efe { grid-template-columns: minmax(0, 1fr); gap: 32px; }
         }
         @media (max-width: 760px) {
@@ -397,7 +402,6 @@
         }
         @media (max-width: 480px) {
             .calc { padding: 18px; }
-            .hechos dt { flex-basis: 7.5rem; }
         }
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
@@ -405,7 +409,7 @@
         }
 
         /* ---------- Modo app (solo si se abre desde la app instalada) ---------- */
-        html.app .hero .copy, html.app .hechos, html.app #banda, html.app header.top nav { display: none !important; }
+        html.app .hero .copy, html.app #confianza, html.app #banda, html.app header.top nav { display: none !important; }
         html.app .hero { padding-top: 18px !important; }
         html.app body { padding-bottom: 120px; }
     </style>
@@ -453,7 +457,7 @@
                         </div>
 
                         <div class="campo">
-                            <label for="mxn" id="lbl-mxn">Envías desde México</label>
+                            <label for="mxn" id="lbl-mxn">Tú envías</label>
                             <div class="monto">
                                 <input id="mxn" type="text" inputmode="decimal" autocomplete="off" value="1000" aria-describedby="info">
                                 <span class="moneda" id="mxn-moneda">MXN</span>
@@ -486,11 +490,27 @@
                     </div>
                 </div>
 
-                <dl class="hechos">
-                    <div><dt>A tarjeta</dt><dd>Unos 30 minutos desde que el envío entra en proceso</dd></div>
-                    <div id="hecho-efectivo"><dt>Efectivo a domicilio</dt><dd>En 24 horas, en todas las provincias donde tenemos cobertura</dd></div>
-                    <div><dt>Reembolso</dt><dd>100% si la tarjeta no admite el envío</dd></div>
-                </dl>
+            </div>
+        </section>
+
+        <!-- ================= CONFIANZA ================= -->
+        <section class="confianza" id="confianza" aria-labelledby="conf-titulo">
+            <div class="conf-caja">
+                <h2 id="conf-titulo">Estés donde estés, tu familia recibe</h2>
+                <a class="conf-wabi" href="https://wa.me/528143005468?text=Hola,%20quiero%20enviar%20una%20remesa%20a%20Cuba" onclick="return clicWA(event, this)" aria-label="Escribir por WhatsApp con Wabi">
+                    <video id="conf-video" src="wabi/wabi-saludo.mp4" poster="wabi/wabi-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+                </a>
+                <div class="conf-globo">
+                    Ya llevamos
+                    <strong id="conf-remesas">+39,300</strong>
+                    remesas enviadas<br>
+                    <b><span id="conf-anios">7</span> años</b> · <b><span id="conf-provs">16</span> provincias</b>
+                </div>
+                <ul class="conf-chips">
+                    <li>Tarjeta en unos 30 min</li>
+                    <li id="hecho-efectivo">Efectivo en 24 h</li>
+                    <li>Pago seguro</li>
+                </ul>
             </div>
         </section>
 
@@ -930,7 +950,7 @@
 
             const k = enUSDT() ? USDT_COSTO : 0;
             $('usdt-nota').hidden = !k;
-            $('lbl-mxn').textContent = k ? 'Envías en USDT (BEP20)' : 'Envías desde México';
+            $('lbl-mxn').textContent = k ? 'Envías en USDT (BEP20)' : 'Tú envías';
             $('mxn-moneda').textContent = k ? 'USDT' : 'MXN';
 
             let mxn = leer(mxnIn.value) * (k || 1);       // lo escrito, convertido a pesos para cotizar
@@ -1178,6 +1198,7 @@
             const cont = $('provs');
             cont.innerHTML = '';
             const cob = (DATA.cobertura && DATA.cobertura.length) ? DATA.cobertura : [];
+            if (cob.length) $('conf-provs').textContent = cob.length;
             let lugares = 0;
             cob.forEach((c) => {
                 const d = document.createElement('div'); d.className = 'prov';
@@ -1352,6 +1373,42 @@
             function alTeclear() { clearTimeout(tTecleo); tTecleo = setTimeout(reaccionar, 700); }
             $('mxn').addEventListener('input', alTeclear);
             $('recibe').addEventListener('input', alTeclear);
+        })();
+
+        // ============================================================
+        // CONFIANZA: años y remesas se calculan solos; el número cuenta al verlo
+        // ============================================================
+        (function () {
+            // Fecha de hoy en Monterrey (AAAA-MM-DD)
+            var hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Monterrey', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
+            var total = Math.floor((Date.UTC(hoy[0], hoy[1] - 1, hoy[2]) - Date.UTC(2019, 9, 1)) / 864e5) * 15; // 15 diarias desde octubre 2019
+            $('conf-anios').textContent = hoy[0] - 2019 - (hoy[1] < 10 ? 1 : 0);
+            var num = $('conf-remesas');
+            function poner(n) { num.textContent = '+' + n.toLocaleString('en-US'); }
+            poner(total);
+            var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (quieto) $('conf-video').pause();
+            if (!('IntersectionObserver' in window)) return;
+            if (!quieto) {
+                poner(0);
+                var ojo = new IntersectionObserver(function (e) {
+                    if (!e[0].isIntersecting) return;
+                    ojo.disconnect();
+                    var ini = null;
+                    requestAnimationFrame(function paso(t) {
+                        if (ini === null) ini = t;
+                        var k = Math.min((t - ini) / 2200, 1);
+                        poner(Math.round(total * (1 - Math.pow(1 - k, 3))));
+                        if (k < 1) requestAnimationFrame(paso);
+                    });
+                }, { threshold: .6 });
+                ojo.observe(num);
+                var v = $('conf-video').play(); if (v && v.catch) v.catch(function () {});
+            }
+            // Un solo Wabi a la vez: el flotante se esconde mientras se ve el de este cuadro
+            new IntersectionObserver(function (e) {
+                $('wabi').classList.toggle('escondido', e[0].isIntersecting);
+            }, { threshold: .5 }).observe(document.querySelector('.conf-wabi'));
         })();
 
         // ============================================================
