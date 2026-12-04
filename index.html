@@ -502,7 +502,7 @@
                 </a>
                 <div class="conf-globo">
                     Ya llevamos
-                    <strong id="conf-remesas">+39,300</strong>
+                    <strong id="conf-remesas">39,300</strong>
                     remesas enviadas<br>
                     <b><span id="conf-anios">7</span> años</b> · <b><span id="conf-provs">16</span> provincias</b>
                 </div>
@@ -1384,7 +1384,7 @@
             var total = Math.floor((Date.UTC(hoy[0], hoy[1] - 1, hoy[2]) - Date.UTC(2019, 9, 1)) / 864e5) * 15; // 15 diarias desde octubre 2019
             $('conf-anios').textContent = hoy[0] - 2019 - (hoy[1] < 10 ? 1 : 0);
             var num = $('conf-remesas');
-            function poner(n) { num.textContent = '+' + n.toLocaleString('en-US'); }
+            function poner(n) { num.textContent = n.toLocaleString('en-US'); }
             poner(total);
             var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             if (quieto) $('conf-video').pause();
