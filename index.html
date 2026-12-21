@@ -687,7 +687,7 @@
                     <details data-cat="pagos" hidden>
                         <summary>¿Cobran comisión por el envío?</summary>
                         <div class="resp">
-                            <p>No. Lo que ves en la calculadora es exactamente lo que pagas, sin comisiones ocultas, y el tipo de cambio se actualiza en tiempo real.</p>
+                            <p>No. Lo que ves en la calculadora es exactamente lo que pagas, sin comisiones ocultas, y el tipo de cambio se actualiza en tiempo real. Los envíos en efectivo llevan 50 MXN de mensajería por entrega, que ya ves en la cotización.</p>
                         </div>
                     </details>
 
@@ -710,7 +710,7 @@
                     <details data-cat="efectivo" hidden>
                         <summary>¿Cómo funciona el envío en efectivo?</summary>
                         <div class="resp">
-                            <p>Entregamos dólares (en múltiplos de 10 USD) o pesos cubanos, en el domicilio del receptor. Cotizas, pagas, nos mandas el comprobante y los datos del receptor, y en 24 horas el mensajero cuadra la hora con él y entrega. Te mandamos como prueba una foto del efectivo junto al carnet de identidad.</p>
+                            <p>Entregamos dólares (en múltiplos de 10 USD) o pesos cubanos, en el domicilio del receptor. Cotizas, pagas, nos mandas el comprobante y los datos del receptor, y en 24 horas el mensajero cuadra la hora con él y entrega. Te mandamos como prueba una foto del efectivo junto al carnet de identidad. Cada entrega lleva 50 MXN de mensajería, aparte de la cotización.</p>
                         </div>
                     </details>
                     <details data-cat="efectivo" hidden>
@@ -824,8 +824,9 @@
             USD_CASH:    { label: 'USD en efectivo',                cur: 'USD', nota: 'En múltiplos de 10 USD' }
         };
         const PASO_USD_EFECTIVO = 10;
-        // Envíos de USD en efectivo de menos de 100 USD llevan +1 USD (igual que Vanessa en calculos.js).
-        const CARGO_USD_EFECTIVO = { usd: 1, debajoDe: 100 };
+        // Mensajería: todo envío en efectivo (USD o CUP) lleva 50 MXN por entrega, aparte de la cotización (igual que Vanessa en calculos.js).
+        // Si el Cotizador manda "cargoEntregaMxn" en el producto, ese valor manda.
+        const ENTREGA_EFECTIVO_MXN = 50;
 
         // ============================================================
         // UTILIDADES
@@ -870,11 +871,14 @@
         const EPS = 1e-9;
         const abajoN = (x, dec = 0) => Math.floor(x * Math.pow(10, dec) + EPS) / Math.pow(10, dec);
         const arribaN = (x) => Math.ceil(x - EPS);
-        // USD en efectivo: lo que cuesta entregar d USD, con el cargo (+1 USD si es menos de 100).
-        const cargoEf = (d) => (d > 0 && d < CARGO_USD_EFECTIVO.debajoDe ? CARGO_USD_EFECTIVO.usd : 0);
-        const costoEf = (d, tasa) => arribaN((d + cargoEf(d)) * tasa);
+        // Mensajería en MXN por entrega (0 en tarjeta). La cotización va SIN el cargo; el cargo se suma al final.
+        const cargoMxn = (p) => (p.categoria === 'efectivo'
+            ? (typeof p.cargoEntregaMxn === 'number' && p.cargoEntregaMxn >= 0 ? p.cargoEntregaMxn : ENTREGA_EFECTIVO_MXN)
+            : 0);
+        // USD en efectivo: lo que cuesta entregar d USD a esa tasa (sin la mensajería).
+        const costoEf = (d, tasa) => arribaN(d * tasa);
         // El mínimo llega en MXN (50 USD x tasa): se regresa a USD, al múltiplo de arriba, y el mínimo en MXN
-        // es lo que de verdad cuesta ese monto con su cargo. 50 USD sigue siendo el mínimo.
+        // es lo que cuesta ese monto, sin la mensajería. 50 USD sigue siendo el mínimo.
         function minimoEf(p) {
             const minUsd = p.min ? Math.floor(p.min / p.normal + 1e-6) : PASO_USD_EFECTIVO;
             const usd = Math.max(PASO_USD_EFECTIVO, Math.ceil(minUsd / PASO_USD_EFECTIVO - EPS) * PASO_USD_EFECTIVO);
@@ -882,15 +886,18 @@
         }
         const minimoMXN = (p) => (esEfectivoUSD(p) ? minimoEf(p).mxn : p.min);
 
-        // El cliente da PESOS -> lo que recibe
-        function cotizar(p, mxn) {
+        // El cliente da PESOS (en efectivo, lo que paga YA incluye la mensajería) -> lo que recibe
+        function cotizar(p, mxnTotal) {
             const cur = meta(p).cur;
+            const c = cargoMxn(p);
+            const mxn = mxnTotal - c;                          // lo que se convierte, sin la mensajería
             const desc = p.descuento != null ? p.descuento : null;
             let tasa = p.normal, incentivo = false;
+            if (mxn <= 0) return { recibe: 0, tasa, incentivo, paga: 0, cargo: c };
             if (cur === 'CUP') {
                 // CUP: el incentivo se decide por los pesos
                 if (desc && mxn >= p.descuentoDesde) { tasa = desc; incentivo = true; }
-                return { recibe: abajoN(mxn * tasa), tasa, incentivo, paga: mxn };
+                return { recibe: abajoN(mxn * tasa), tasa, incentivo, paga: mxnTotal, cargo: c };
             }
             if (esEfectivoUSD(p)) {
                 // USD en efectivo: múltiplos de 10. Se decide con la tasa de INCENTIVO.
@@ -899,9 +906,9 @@
                 let recibe;
                 if (desc && conInc >= p.descuentoDesde) { tasa = desc; incentivo = true; recibe = conInc; }
                 else recibe = aPaso(mxn / p.normal);
-                // Con el cargo puede no alcanzar: se baja un múltiplo hasta que alcance.
+                // Puede no alcanzar: se baja un múltiplo hasta que alcance.
                 while (recibe > 0 && costoEf(recibe, tasa) > mxn) recibe -= PASO_USD_EFECTIVO;
-                return { recibe, tasa, incentivo, paga: recibe > 0 ? costoEf(recibe, tasa) : 0, cargo: cargoEf(recibe) };
+                return { recibe, tasa, incentivo, paga: recibe > 0 ? costoEf(recibe, tasa) + c : 0, cargo: c };
             }
             // USD tarjeta y MLC: se decide con la tasa de INCENTIVO
             if (desc && mxn / desc + EPS >= p.descuentoDesde) { tasa = desc; incentivo = true; }
@@ -912,6 +919,7 @@
         // devuelve { opciones } con los dos vecinos.
         function cotizarRecibir(p, quiere) {
             const cur = meta(p).cur;
+            const c = cargoMxn(p);
             const desc = p.descuento != null ? p.descuento : null;
             if (cur === 'CUP') {
                 const costoNormal = arribaN(quiere / p.normal);
@@ -919,9 +927,9 @@
                     let mxn = arribaN(quiere / desc);
                     const piso = mxn < p.descuentoDesde;            // piso del incentivo: se cobra como mínimo el umbral
                     if (piso) mxn = p.descuentoDesde;
-                    return { paga: mxn, recibe: piso ? abajoN(mxn * desc) : quiere, tasa: desc, incentivo: true };
+                    return { paga: mxn + c, recibe: piso ? abajoN(mxn * desc) : quiere, tasa: desc, incentivo: true, cargo: c };
                 }
-                return { paga: costoNormal, recibe: quiere, tasa: p.normal, incentivo: false };
+                return { paga: costoNormal + c, recibe: quiere, tasa: p.normal, incentivo: false, cargo: c };
             }
             if (esEfectivoUSD(p) && quiere % PASO_USD_EFECTIVO !== 0) {
                 const bajo = Math.floor(quiere / PASO_USD_EFECTIVO) * PASO_USD_EFECTIVO;
@@ -930,7 +938,7 @@
             }
             const incentivo = !!desc && quiere >= p.descuentoDesde;
             const tasa = incentivo ? desc : p.normal;
-            if (esEfectivoUSD(p)) return { paga: costoEf(quiere, tasa), recibe: quiere, tasa, incentivo, cargo: cargoEf(quiere) };
+            if (esEfectivoUSD(p)) return { paga: costoEf(quiere, tasa) + c, recibe: quiere, tasa, incentivo, cargo: c };
             return { paga: arribaN(quiere * tasa), recibe: quiere, tasa, incentivo };
         }
         // <<< REGLA ÚNICA (fin)
@@ -991,7 +999,7 @@
             if (opciones) {
                 const s = document.createElement('span');
                 s.textContent = 'Se entrega en múltiplos de 10 USD. Para ' + nf0.format(leer(recIn.value)) + ' USD: ' +
-                    opciones.map((o) => nf0.format(o.recibe) + ' USD por ' + (k ? nf2.format(aUSDT(o.paga, k)) + ' USDT' : dinero(o.paga) + ' MXN')).join(' o ') + '.';
+                    opciones.map((o) => nf0.format(o.recibe) + ' USD por ' + (k ? nf2.format(aUSDT(o.paga, k)) + ' USDT (con mensajería)' : dinero(o.paga - (o.cargo || 0)) + ' MXN' + (o.cargo ? ' + ' + dinero(o.cargo) + ' MXN de mensajería' : ''))).join(' o ') + '.';
                 info.appendChild(s);
             }
 
@@ -1004,12 +1012,14 @@
 
             // Mínimo
             const minimo = minimoMXN(p);
-            if (minimo != null && mxn < minimo) {
+            const cEnt = cargoMxn(p);
+            if (minimo != null && (mxn - cEnt) < minimo) {
                 const span = document.createElement('span');
                 span.className = 'alerta';
                 span.textContent = 'El mínimo para ' + m.label + ' es de ' +
                     (esEfectivoUSD(p) ? minimoEf(p).usd + ' USD (' : '') +
-                    (k ? nf2.format(aUSDT(minimo, k)) + ' USDT' : dinero(Math.ceil(minimo)) + ' MXN') + (esEfectivoUSD(p) ? ').' : '.');
+                    (k ? nf2.format(aUSDT(minimo, k)) + ' USDT' : dinero(Math.ceil(minimo)) + ' MXN') + (esEfectivoUSD(p) ? ')' : '') +
+                    (cEnt ? ' + ' + (k ? nf2.format(aUSDT(cEnt, k)) + ' USDT' : dinero(cEnt) + ' MXN') + ' de mensajería' : '') + '.';
                 info.appendChild(span);
                 return;
             }
@@ -1058,10 +1068,12 @@
                     (k ? nf2.format(usdt) + ' USDT.' : dinero(q.paga) + ' MXN.');
                 info.appendChild(s);
             }
-            // Cargo de los envíos chicos
-            if (esEfectivoUSD(p) && q.cargo) {
+            // Mensajería de los envíos en efectivo (por entrega)
+            if (q.cargo) {
                 const s = document.createElement('div');
-                s.textContent = 'Incluye ' + q.cargo + ' USD de envío (envíos de menos de ' + CARGO_USD_EFECTIVO.debajoDe + ' USD).';
+                s.textContent = k
+                    ? 'Incluye ' + nf2.format(aUSDT(q.cargo, k)) + ' USDT de mensajería por entrega.'
+                    : 'Cotización ' + dinero(q.paga - q.cargo) + ' MXN + ' + dinero(q.cargo) + ' MXN de mensajería por entrega.';
                 info.appendChild(s);
             }
         }
@@ -1105,7 +1117,8 @@
         function pintarTabla() {
             const cuerpo = $('tabla-cuerpo');
             cuerpo.innerHTML = '';
-            [{ cat: 'tarjeta', titulo: 'A tarjeta en Cuba' }, { cat: 'efectivo', titulo: 'Efectivo a domicilio en Cuba' }].forEach((g) => {
+            const cEfe = Math.max(0, ...DATA.productos.filter((p) => p.categoria === 'efectivo').map(cargoMxn));
+            [{ cat: 'tarjeta', titulo: 'A tarjeta en Cuba' }, { cat: 'efectivo', titulo: 'Efectivo a domicilio en Cuba' + (cEfe ? ' · +' + dinero(cEfe) + ' MXN de mensajería por entrega' : '') }].forEach((g) => {
                 const lista = DATA.productos.filter((p) => p.categoria === g.cat);
                 if (!lista.length) return;
 
